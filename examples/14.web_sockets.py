@@ -2,7 +2,7 @@ import sys, os
 
 # sys.path.append(os.getcwd() + "/src/")
 import time
-from config import TEST_ACCT_KEY, TEST_NETWORK,MAIN_NETWORK
+from example_env import MAIN_NETWORK, TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     Networks,
@@ -25,7 +25,12 @@ def callback(event):
 
 
 async def main():
-    client = DipcoinClient(True, Networks[MAIN_NETWORK], TEST_ACCT_KEY)
+    client = DipcoinClient(
+        True,
+        Networks[MAIN_NETWORK],
+        required_env("DIPCOIN_PROD_PRIVATE_KEY"),
+        parentAddress=required_env("DIPCOIN_PROD_PARENT_ADDRESS"),
+    )
     await client.init(True)
 
     def on_error(ws, error):

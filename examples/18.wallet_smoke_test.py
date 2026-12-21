@@ -1,3 +1,5 @@
+import time
+
 from dipcoin_client.wallets import create_wallet_account
 
 
@@ -9,7 +11,10 @@ def main():
     solana_account = create_wallet_account(SOLANA_PRIVATE_KEY, "solana")
     assert solana_account.address == SOLANA_ADDRESS
 
-    signature = solana_account.sign_message(b'{"onboardingUrl":"dipcoin.io"}')
+    timestamp = int(time.time() * 1000)
+    signature = solana_account.sign_message(
+        f'{{"onboardingUrl":"diptrade.com","timestamp":{timestamp}}}'.encode()
+    )
     signature_payload, scheme, public_key = signature.split("-")
 
     assert len(signature_payload) == 128

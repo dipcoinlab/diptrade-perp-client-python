@@ -1,6 +1,6 @@
 from pprint import pprint
 import asyncio
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import DipcoinClient, Networks, MARKET_SYMBOLS
 
 
@@ -8,7 +8,8 @@ async def main():
     client = DipcoinClient(
         True,  # agree to terms and conditions
         Networks[TEST_NETWORK],  # network to connect with
-        TEST_ACCT_KEY,  # seed phrase of the wallet
+        required_env("DIPCOIN_PRIVATE_KEY"),  # API wallet private key
+        parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"),
     )
 
     # initialize the client

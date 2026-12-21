@@ -1,5 +1,5 @@
-requests>=2.31,<3
 aiohttp>=3.8.5,<4
+certifi>=2024.2.2
 bip-utils>=2.7,<3
 cbor2>=5.5,<6
 coincurve>=17,<21

@@ -1,17 +1,15 @@
 Networks = {
     "SUI_STAGING": {
         "url": "https://fullnode.testnet.sui.io:443",
-        "graphqlUrl": "https://graphql.testnet.sui.io/graphql",
         "apiGateway": "https://demoapi.dipcoin.io/exchange/",
         "webSocketURL": "wss://demows.dipcoin.io/stream/ws",
-        "onboardingUrl": "dipcoin.io"
+        "onboardingUrl": "diptrade.com"
     },
     "SUI_PROD": {
         "url": "https://fullnode.mainnet.sui.io:443",
-        "graphqlUrl": "https://graphql.mainnet.sui.io/graphql",
         "apiGateway": "https://api.diptrade.com",
         "webSocketURL": "wss://ws.diptrade.com/stream/ws",
-        "onboardingUrl": "dipcoin.io"
+        "onboardingUrl": "diptrade.com"
     },
 
 }

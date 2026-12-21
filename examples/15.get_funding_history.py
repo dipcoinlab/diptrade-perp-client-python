@@ -1,7 +1,7 @@
 import sys, os
 
 # sys.path.append(os.getcwd() + "/src/")
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     Networks,
@@ -13,7 +13,7 @@ import asyncio
 
 
 async def main():
-    client = DipcoinClient(True, Networks[TEST_NETWORK], TEST_ACCT_KEY)
+    client = DipcoinClient(True, Networks[TEST_NETWORK], required_env("DIPCOIN_PRIVATE_KEY"), parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"))
     await client.init(True)
 
     # create a funding history request

@@ -1,19 +1,16 @@
 import nacl
 import hashlib
 import json
-import base64
 from nacl.signing import *
-from .sui_interfaces import TransactionResult
 from .enumerations import WALLET_SCHEME
 from .account import SuiWallet
 from .utilities import *
 from .bcs import *
-from .rpc import rpc_sui_executeTransactionBlock
 
 
 class Signer:
     """
-    A class to sign transactions and execute them on the SUI chain.
+    Sui message and hash signing helpers used by the trading SDK.
     """
     def __init__(self, sui_wallet: SuiWallet = None):
         """
@@ -22,77 +19,6 @@ class Signer:
             sui_wallet: optional SuiWallet object.
         """
         self.sui_wallet = sui_wallet
-    
-    def sign_tx(self, tx_bytes_str: str, sui_wallet: SuiWallet = None) -> str:
-        """
-        Signs the transaction and returns the signature.
-        Input:
-            tx_bytes_str: The transaction bytes in base64 encoded string format.
-            sui_wallet: optional SuiWallet object.
-        Output:
-            Returns the signature in base64 encoded format.
-        """
-        
-        # pick sui wallet from fucntion parameter or from the class instance
-        preferred_sui_wallet = sui_wallet
-
-        # if no sui wallet is provided, use the one from the class instance
-        if preferred_sui_wallet is None:
-            preferred_sui_wallet = self.sui_wallet
-
-        # if no sui wallet is provided, nor from the class instance, raise an error
-        if preferred_sui_wallet is None:
-            raise ValueError("SuiWallet is not provided")
-
-        tx_bytes = base64.b64decode(tx_bytes_str)
-
-        intent = bytearray()
-        intent.extend([0, 0, 0])
-        intent = intent + tx_bytes
-        hash = hashlib.blake2b(intent, digest_size=32).digest()
-
-        result = nacl.signing.SigningKey(
-            preferred_sui_wallet.privateKeyBytes
-        ).sign(hash)[:64]
-        temp = bytearray()
-        temp.append(0)
-        temp.extend(result)
-        temp.extend(preferred_sui_wallet.publicKeyBytes)
-        res = base64.b64encode(temp)
-        return res.decode()
-    
-  
-    def sign_and_execute_tx(self, tx_bytes: str, sui_wallet: SuiWallet = None, url: str = None) -> TransactionResult:
-        """
-        Signs the transaction and executes it on the SUI chain.
-        
-        Input:
-            tx_bytes (str): The transaction bytes in string format.
-            sui_wallet (SuiWallet): The SuiWallet object.
-            url (str): The URL of the node.
-
-        Output:
-            dict: The result of the transaction execution.
-        """
-        
-        # pick sui wallet from fucntion parameter or from the class instance
-        preferred_sui_wallet = sui_wallet
-
-        # if no sui wallet is provided, use the one from the class instance
-        if preferred_sui_wallet is None:
-            preferred_sui_wallet = self.sui_wallet
-
-        # if no sui wallet is provided, nor from the class instance, raise an error
-        if preferred_sui_wallet is None:
-            raise ValueError("SuiWallet is not provided")
-        
-        try:
-            signature = self.sign_tx(tx_bytes, preferred_sui_wallet)
-            tx = rpc_sui_executeTransactionBlock(url, tx_bytes, signature)
-            return TransactionResult(tx)
-        except Exception as e:
-            raise Exception(f"Failed to sign and execute transaction, Exception: {e}")
-
     
     def sign_hash(self, hash, private_key, append=""):
         """

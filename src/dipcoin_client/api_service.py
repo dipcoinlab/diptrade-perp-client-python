@@ -1,22 +1,30 @@
 import os
+import ssl
 
 import aiohttp
+import certifi
 from .interfaces import *
 
 
 class APIService:
-    def __init__(self, url):
+    def __init__(self, url, tls_verify=True):
         self.server_url = url
         self.auth_token = None
         self.api_token = None
+        self.tls_verify = bool(tls_verify)
         # config proxy for example：
         #   export HTTP_PROXY="http://127.0.0.1:1087"
         #   export HTTPS_PROXY="http://127.0.0.1:1087"
         self.proxy = os.getenv("HTTP_PROXY") or os.getenv("HTTPS_PROXY") or None
 
-        # trust_env=True  aiohttp will auto proxy
+        # trust_env=True lets aiohttp use the user's configured proxy.
+        ssl_context = (
+            ssl.create_default_context(cafile=certifi.where())
+            if self.tls_verify
+            else False
+        )
         self.client = aiohttp.ClientSession(
-            connector=aiohttp.TCPConnector(ssl=False),
+            connector=aiohttp.TCPConnector(ssl=ssl_context),
             trust_env=True,
         )
 

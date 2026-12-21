@@ -1,8 +1,8 @@
-# Dipcoin Python Client
+# Diptrade Python Client
 
-A simple Python client library for interacting with the Dipcoin perp protocol, including its off-chain API gateway and on-chain contracts.
+A simple Python client library for interacting with the Diptrade perp protocol, including its off-chain API gateway and on-chain contracts.
 
-## What's New in 1.3.0
+## What's New in 1.4.0
 
 - Added Solana wallet support for onboarding plus v3 order and plan-order signing.
 - Added Ethereum, Arbitrum, Optimism, Base, and Polygon wallet support with
@@ -11,7 +11,10 @@ A simple Python client library for interacting with the Dipcoin perp protocol, i
 - Added relayer-based margin adjustment for Sui, Solana, and EVM wallets.
 - Added a fixed-point helper for estimating maximum removable margin.
 - Humanized known 10^18-scaled numeric fields in both REST responses and websocket market/user payloads.
-- Switched direct Sui chain helpers to a lightweight GraphQL client without Rust-native dependencies.
+- Trading workflows use the Diptrade API and relayer, without direct Sui chain access.
+- REST and WebSocket connections verify TLS certificates by default.
+- JWT onboarding signs `diptrade.com` together with a Unix millisecond timestamp.
+- Examples use an API wallet private key with the main wallet address as `parentAddress`.
 
 ## Requirements
 
@@ -39,7 +42,7 @@ pip install dipcoin-client
 After installation, import the client from your own Python script:
 
 For routine API use, create an API wallet from the API management page in the
-official Dipcoin website, then use its private key for signing and pass your
+official Diptrade website, then use its private key for signing and pass your
 main wallet address as `parentAddress`. Avoid using your main wallet's private
 key directly; the SDK supports it, but it gives the client broader authority.
 
@@ -112,38 +115,48 @@ To enable proper code navigation and autocomplete in PyCharm:
 
 ### Configuration
 
-Edit `examples/config.py` to set your test credentials:
-
-```python
-TEST_ACCT_KEY = "your_api_wallet_private_key"
-TEST_NETWORK = "SUI_STAGING"  # mainnet: use "SUI_PROD"
-```
-
-Generate an API wallet in the official Dipcoin website's API management page.
-Use that API wallet's private key as `TEST_ACCT_KEY` and configure the parent
-wallet address where the example supports `parentAddress`. Do not use the main
-wallet's private key for routine API access. Treat API wallet private keys as
-secrets and never commit them to version control.
-
-Examples `21.solana_user_data.py`, `22.solana_place_query_cancel_order.py` and
-`23.eth_place_query_cancel_order.py` read the parent/API addresses and API
-private key from environment variables. Copy `examples/.env.example` to
-`examples/.env`, fill in your own test-wallet values, then load them and run:
+Examples read their settings from environment variables. Copy the template,
+fill in the credentials required by the example, then load it into the shell:
 
 ```bash
-source examples/.env && python examples/22.solana_place_query_cancel_order.py
-# or
-source examples/.env && python examples/23.eth_place_query_cancel_order.py
+cp examples/.env.example examples/.env
+# Edit examples/.env
+source examples/.env
 ```
 
-The local `examples/.env` is ignored by Git. Never put a private key in a
-tracked source file.
+Generate an API wallet in the official Diptrade website's API management page.
+Use its private key as `DIPCOIN_PRIVATE_KEY` and the main wallet address as
+`DIPCOIN_PARENT_ADDRESS` for test-environment examples. Use the production API
+wallet's private key and parent address as `DIPCOIN_PROD_PRIVATE_KEY` and
+`DIPCOIN_PROD_PARENT_ADDRESS` for production examples. Do not use the main
+wallet's private key for routine API access. Treat API wallet private keys as
+secrets and never commit `examples/.env`.
+
+The environment variables used by the examples are grouped below.
+
+- Sui test examples use `DIPCOIN_PRIVATE_KEY`, `DIPCOIN_PARENT_ADDRESS`, and
+  `DIPCOIN_TEST_NETWORK`. The test network defaults to `SUI_STAGING`.
+- The production WebSocket and grid examples use
+  `DIPCOIN_PROD_PRIVATE_KEY`, `DIPCOIN_PROD_PARENT_ADDRESS`, and
+  `DIPCOIN_MAIN_NETWORK`. The main network defaults to `SUI_PROD`.
+- Solana examples `21` and `22` require
+  `DIPCOIN_SOLANA_PARENT_ADDRESS`, `DIPCOIN_SOLANA_API_ADDRESS`, and
+  `DIPCOIN_SOLANA_API_PRIVATE_KEY`.
+- The Ethereum example `23` requires `DIPCOIN_ETH_PARENT_ADDRESS`,
+  `DIPCOIN_ETH_API_ADDRESS`, and `DIPCOIN_ETH_API_PRIVATE_KEY`.
+- The margin example `6` keeps its operation parameters near the top of the
+  example file. Edit those values directly before running it.
+
+The local `examples/.env` is ignored by Git. The shared example loader is
+`examples/example_env.py`.
 
 ### Run Examples
 
 ```bash
-cd examples
-python 1.initialization.py
+cp examples/.env.example examples/.env
+# Edit examples/.env, then:
+source examples/.env
+python examples/1.initialization.py
 ```
 
 ### Basic Usage
@@ -172,6 +185,30 @@ if __name__ == "__main__":
 
 By default, the client decodes the JWT `exp` claim before authenticated REST requests and re-onboards automatically when the token will expire within 10 minutes. It does not retry failed requests after a `401`, so long-running programs should still handle expired-token or authorization errors returned by the API.
 
+### TLS certificate verification
+
+REST and WebSocket connections verify the server certificate by default. The
+SDK includes the `certifi` public CA bundle internally, so normal installations
+do not need a separate Diptrade certificate or a `ca_bundle` argument.
+
+For local development against a self-signed test server, you can explicitly
+disable verification when creating the client:
+
+```python
+client = DipcoinClient(
+    True,
+    Networks["SUI_STAGING"],
+    "your_api_wallet_private_key",
+    tls_verify=False,
+)
+```
+
+The SDK emits a runtime warning when verification is disabled. Do not use
+`tls_verify=False` for production trading or on an untrusted network. If a
+normal Diptrade connection reports a certificate verification error, update the
+package and its dependencies before considering a local certificate or proxy
+configuration issue.
+
 ```python
 client = DipcoinClient(
     True,
@@ -189,7 +226,7 @@ EVM wallets use the same EIP-191 `personal_sign` implementation and signature
 scheme (`4`) on every supported EVM chain. The protocol chain identity is
 separate from the signature scheme:
 
-| `wallet_type` | Dipcoin protocol chain ID | Signed creator prefix |
+| `wallet_type` | Diptrade protocol chain ID | Signed creator prefix |
 | --- | ---: | --- |
 | `eth` / `ethereum` / `evm` | 1 | `Ethereum:` |
 | `arbitrum` | 3 | `Arbitrum:` |
@@ -197,7 +234,7 @@ separate from the signature scheme:
 | `base` | 5 | `Base:` |
 | `polygon` | 6 | `Polygon:` |
 
-These are Dipcoin protocol chain IDs, not EIP-155/RPC chain IDs. For example,
+These are Diptrade protocol chain IDs, not EIP-155/RPC chain IDs. For example,
 use `3` for Arbitrum rather than `42161`, and `5` for Base rather than `8453`.
 The client sends the selected protocol chain ID to `/api/authorize`; the gateway
 stores it in the JWT and injects `X-Wallet-Chain-Id` into downstream requests.
@@ -246,7 +283,7 @@ The refresh interval can be changed with `market_info_cache_ttl_seconds` when cr
 ### Wallet credentials (mnemonic or private key)
 
 For API usage, prefer an API wallet created from the API management page in the
-official Dipcoin website. Pass that wallet's private key to the client and the
+official Diptrade website. Pass that wallet's private key to the client and the
 main wallet address as `parentAddress`. `DipcoinClient` also accepts these
 credential formats when direct wallet signing is intentionally needed:
 
@@ -269,23 +306,25 @@ Some setups use a **sub-account** key that only has trading/API permissions, whi
 Example (sub-account key + main wallet as parent), see `examples/test_sui_taker_pingpong.py`:
 
 ```python
+import os
+
 client = DipcoinClient(
     True,
     Networks["SUI_STAGING"],  # use Networks["SUI_PROD"] on mainnet
-    TEST_ACCT_KEY,  # sub-account / API trading key
+    os.environ["DIPCOIN_PRIVATE_KEY"],  # sub-account / API trading key
     parentAddress="0x...main_wallet_address...",
 )
 ```
 
 For **mainnet**, pass `Networks["SUI_PROD"]` as the second argument instead of `SUI_STAGING` (see `src/dipcoin_client/constants.py`).
 
-### Direct Sui chain access
+### Sui chain access
 
-Direct Sui chain access is not part of the core client workflow, and the examples focus on Dipcoin API/relayer operations. The optional `SuiGraphQLClient` module remains available for users who specifically need low-level Sui GraphQL reads or transaction submission; it does not provide PTB construction. For routine product operations, use Dipcoin relayer methods instead.
+The client focuses on Diptrade API and relayer operations. Direct Sui GraphQL reads and transaction submission are outside the SDK surface. Use the Diptrade relayer methods for routine product operations.
 
-If local Sui PTB construction becomes important, evaluate community tooling such as `pysui` or the Java reference implementation in `sui4j` as a separate package instead of adding native dependencies to this client.
+If local Sui PTB construction becomes important, evaluate community tooling such as `pysui` or the Java reference implementation in `sui4j` as a separate package.
 
-Add/remove margin uses the Dipcoin relayer for Sui, Solana, and all supported EVM chains:
+Add/remove margin uses the Diptrade relayer for Sui, Solana, and all supported EVM chains:
 
 ```python
 await client.add_margin(MARKET_SYMBOLS.ETH, "1")
@@ -336,6 +375,24 @@ Human-readable prices and quantities should be aligned to the contract tick/step
 | `stopLoss` | Stop-loss plan order |
 
 Filter or branch on this field when you only want classic working orders or only TP/SL plans.
+
+### TP/SL example
+
+`examples/19.take_profit_stop_loss.py` reads the current position, derives the
+reduce-only close side, and submits separate plans for a limit take-profit and a
+market stop-loss. It then queries `get_orders` so the response shows both plan
+orders and their `planOrderType` values. The example records the initial order
+hashes and cancels only the plans created during this run. Set
+`SUBMIT_PLANS = False` for read-only mode.
+
+```bash
+source examples/.env
+python examples/19.take_profit_stop_loss.py
+```
+
+The `TP_TRIGGER_PRICE` and `SL_TRIGGER_PRICE` values are the conditional
+trigger prices. `TP_ORDER_PRICE` is the signed limit order price for the take-
+profit plan. The stop-loss uses `ORDER_TYPE.MARKET` and `SL_ORDER_PRICE = 0`.
 
 ### Getting productive quickly
 

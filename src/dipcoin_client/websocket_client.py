@@ -12,6 +12,7 @@ class WebsocketClient:
             token=None,
             api_token=None,
             logger=None,
+            tls_verify=True,
     ):
         if not logger:
             logger = logging.getLogger(__name__)
@@ -19,6 +20,7 @@ class WebsocketClient:
         self.token = token
         self.api_token = api_token
         self.stream_url = stream_url
+        self.tls_verify = bool(tls_verify)
         self.callbacks = {}
 
     def initialize_socket(
@@ -29,6 +31,7 @@ class WebsocketClient:
             on_ping=None,
             on_pong=None,
             logger=None,
+            tls_verify=None,
     ):
         self.socket_manager = SocketManager(
             self.stream_url,
@@ -39,6 +42,7 @@ class WebsocketClient:
             on_ping=on_ping,
             on_pong=on_pong,
             logger=logger,
+            tls_verify=self.tls_verify if tls_verify is None else tls_verify,
         )
 
         # start the thread

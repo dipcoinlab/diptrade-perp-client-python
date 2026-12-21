@@ -28,6 +28,7 @@ from .util import (
     symbol_value,
 )
 import time
+import warnings
 
 DEAULT_EXCHANGE_LEVERAGE = 3
 DEFAULT_ORDER_PAYLOAD_VERSION = 3
@@ -54,9 +55,17 @@ class DipcoinClient:
             token_refresh_margin_seconds=DEFAULT_TOKEN_REFRESH_MARGIN_SECONDS,
             protocol_chain_id=None,
             market_info_cache_ttl_seconds=60,
+            tls_verify=True,
     ):
         self.are_terms_accepted = are_terms_accepted
         self.network = network
+        self.tls_verify = bool(tls_verify)
+        if not self.tls_verify:
+            warnings.warn(
+                "TLS certificate verification is disabled. Use tls_verify=False only for local development or testing, never for production trading.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         if private_key:
             self.account = create_wallet_account(
                 private_key,
@@ -67,14 +76,18 @@ class DipcoinClient:
             self.account = None
         self.wallet_chain_id = self.account.chain_id if self.account else SUI_CHAIN_ID
         self.apis = APIService(
-            self.network["apiGateway"]
+            self.network["apiGateway"],
+            tls_verify=self.tls_verify,
         )
         self.auto_reauth = auto_reauth
         self.token_refresh_margin_seconds = token_refresh_margin_seconds
         self.market_info_cache_ttl_seconds = max(0, float(market_info_cache_ttl_seconds))
         self._market_info_refreshed_at = None
 
-        self.ws_client = WebsocketClient(self.network["webSocketURL"])
+        self.ws_client = WebsocketClient(
+            self.network["webSocketURL"],
+            tls_verify=self.tls_verify,
+        )
         self.contracts = Contracts(self.network)
         self.order_signer = OrderSigner()
         self.onboarding_signer = OnboardingSigner()
@@ -199,18 +212,21 @@ class DipcoinClient:
 
         # if no auth token provided create on
         if not user_auth_token:
+            timestamp = int(time.time() * 1000)
             if self._is_sui_wallet():
                 onboarding_signature = self.onboarding_signer.create_signature(
-                    self.network["onboardingUrl"], self.account.privateKeyBytes
+                    self.network["onboardingUrl"],
+                    self.account.privateKeyBytes,
+                    timestamp=timestamp,
                 )
                 onboarding_signature = (
                         onboarding_signature + self.account.publicKeyBase64.decode()
                 )
             else:
                 onboarding_signature = self.onboarding_signer.create_wallet_signature(
-                    self.network["onboardingUrl"], self.account
+                    self.network["onboardingUrl"], self.account, timestamp=timestamp
                 )
-            response = await self.authorize_signed_hash(onboarding_signature)
+            response = await self.authorize_signed_hash(onboarding_signature, timestamp)
 
             if "error" in response:
                 raise SystemError(
@@ -223,22 +239,26 @@ class DipcoinClient:
 
         return user_auth_token
 
-    async def authorize_signed_hash(self, signed_hash: str):
+    async def authorize_signed_hash(self, signed_hash: str, timestamp: int = None):
         """
         Registers user as an authorized user on server and returns authorization token.
         Inputs:
             signed_hash: signed onboarding hash
+            timestamp: Unix timestamp in milliseconds included in the signed message
         Returns:
             dict: response from user authorization API
         """
+        payload = {
+            "signature": signed_hash,
+            "userAddress": self.account.address,
+            "isTermAccepted": self.are_terms_accepted,
+            "chainId": self._wallet_chain_id(),
+        }
+        if timestamp is not None:
+            payload["timestamp"] = int(timestamp)
         return await self.apis.post(
             SERVICE_URLS["USER"]["AUTHORIZE"],
-            {
-                "signature": signed_hash,
-                "userAddress": self.account.address,
-                "isTermAccepted": self.are_terms_accepted,
-                "chainId": self._wallet_chain_id(),
-            }
+            payload
         )
 
     async def get_contract_addresses(self):
@@ -405,10 +425,14 @@ class DipcoinClient:
         market_epoch: int = 0,
     ):
         """
-        仅新增单笔止盈计划（不在同一请求中设置止损或修改已有计划）。
-        trigger_price：条件触发价；order_price：签名与执行的委托价（市价计划须为 0）。
-        close_side：平多 SELL、平空 BUY。creator：主账户地址，默认 self.parentAddress。
-    
+        Add one take-profit plan. This request does not set a stop-loss plan or
+        modify an existing plan.
+
+        trigger_price is the conditional trigger price. order_price is the
+        order price used for signing and execution, and must be 0 for a market
+        plan. Use SELL to close a long position and BUY to close a short
+        position. creator is the main account address and defaults to
+        self.parentAddress.
         """
         if tpsl_type not in ("normal", "position"):
             raise ValueError("tpsl_type must be 'normal' or 'position'")
@@ -464,8 +488,9 @@ class DipcoinClient:
         market_epoch: int = 0,
     ):
         """
-        仅新增单笔止损计划（不在同一请求中设置止盈或修改已有计划）。
-        参数含义同 set_take_profit_plan。
+        Add one stop-loss plan. This request does not set a take-profit plan or
+        modify an existing plan. The parameters have the same meaning as
+        set_take_profit_plan.
         """
         if tpsl_type not in ("normal", "position"):
             raise ValueError("tpsl_type must be 'normal' or 'position'")
@@ -512,8 +537,9 @@ class DipcoinClient:
         parent_address: str = "",
     ):
         """
-        查询仓位关联的止盈止损计划。 tpsl_type: 'normal' 或 'position'。
-        子账户查询母账户维度时可传 parent_address。
+        Query take-profit and stop-loss plans associated with a position.
+        tpsl_type accepts 'normal' or 'position'. Pass parent_address when a
+        sub-account queries plans at the parent-account level.
         """
         if tpsl_type not in ("normal", "position"):
             raise ValueError("tpsl_type must be 'normal' or 'position'")

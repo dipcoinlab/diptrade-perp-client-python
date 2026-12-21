@@ -1,4 +1,4 @@
-# Releasing Dipcoin Python Client
+# Releasing Diptrade Python Client
 
 This document is for package maintainers. Publishing is handled by
 `.github/workflows/publish_to_pypi.yml` when a GitHub Release is published.
@@ -33,21 +33,21 @@ No PyPI API token or GitHub repository secret is required.
 
 4. Commit the release changes and merge them into `main`.
 
-For version `1.3.0`, create and push the tag from the release commit:
+For version `1.4.0`, create and push the tag from the release commit:
 
 ```bash
 git switch main
 git pull --ff-only
-git tag -a v1.3.0 -m "Release v1.3.0"
-git push origin v1.3.0
+git tag -a v1.4.0 -m "Release v1.4.0"
+git push origin v1.4.0
 ```
 
 ## Publish the GitHub Release
 
 1. Open the repository's **Releases** page on GitHub.
 2. Select **Draft a new release**.
-3. Choose the `v1.3.0` tag.
-4. Set the release title to `v1.3.0` and add the release notes.
+3. Choose the `v1.4.0` tag.
+4. Set the release title to `v1.4.0` and add the release notes.
 5. Select **Publish release**.
 
 Publishing the release triggers the PyPI workflow. It runs the tests, builds

@@ -5,12 +5,11 @@
 import sys, os
 sys.path.append(os.getcwd() + "/src/")
 import time
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     Networks,
     MARKET_SYMBOLS,
-    SOCKET_EVENTS,
     ORDER_SIDE,
     ORDER_TYPE,
     ORDER_STATUS,
@@ -23,36 +22,51 @@ event_received = False
 
 async def main():
 
-    client = DipcoinClient(True, Networks[TEST_NETWORK], TEST_ACCT_KEY)
+    client = DipcoinClient(True, Networks[TEST_NETWORK], required_env("DIPCOIN_PRIVATE_KEY"), parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"))
     await client.init(True)
+    loop = asyncio.get_running_loop()
+    orderbook_topic = f"perp/orderBook.{MARKET_SYMBOLS.ETH.value}"
+    socket_closed = asyncio.Event()
+    cancel_future = None
 
     def callback(event):
         global event_received
         print("Event data:", event)
         event_received = True
 
-    async def connection_callback():
+    def connection_callback(_socket):
         # This callback will be invoked as soon as the socket connection is established
-        # subscribe to global event updates for ETH market
-        status = await client.socket.subscribe_global_updates_by_symbol(MARKET_SYMBOLS.ETH)
-        print("Subscribed to global ETH events: {}".format(status))
+        # subscribe to orderbook depth updates for ETH market
+        status = client.ws_client.subscribe_orderbook_depth_streams_by_symbol(
+            MARKET_SYMBOLS.ETH
+        )
+        print("Subscribed to ETH orderbook updates: {}".format(status))
 
-        # triggered when orderbook updates are received
         print("Listening to orderbook updates")
-        await client.socket.listen(SOCKET_EVENTS.ORDERBOOK_UPDATE.value, callback)
 
-    async def disconnection_callback():
+    def disconnection_callback(_socket):
+        nonlocal cancel_future
         print("Sockets disconnected, performing actions...")
-        resp = await client.cancel_all_orders(MARKET_SYMBOLS.ETH, [ORDER_STATUS.OPEN, ORDER_STATUS.PARTIAL_FILLED])
-        print(resp)
+        if loop.is_closed():
+            return
+        cancel_future = asyncio.run_coroutine_threadsafe(
+            client.cancel_all_orders(
+                MARKET_SYMBOLS.ETH,
+                [ORDER_STATUS.OPEN, ORDER_STATUS.PARTIAL_FILLED],
+            ),
+            loop,
+        )
+        loop.call_soon_threadsafe(socket_closed.set)
 
 
-# must specify connection_callback before opening the sockets below
-    await client.socket.listen("connect", connection_callback)
-    await client.socket.listen("disconnect", disconnection_callback)
+    # Register the orderbook callback before opening the socket.
+    client.ws_client.listen(orderbook_topic, callback)
 
     print("Making socket connection to  exchange")
-    await client.socket.open()
+    client.ws_client.initialize_socket(
+        on_open=connection_callback,
+        on_close=disconnection_callback,
+    )
 
     ######## Placing an Order ########
 
@@ -83,7 +97,16 @@ async def main():
 
     # # close socket connection
     print("Closing sockets!")
-    await client.socket.close()
+    client.ws_client.stop()
+
+    try:
+        await asyncio.wait_for(socket_closed.wait(), timeout=5)
+    except asyncio.TimeoutError:
+        print("WebSocket close callback was not received")
+
+    if cancel_future is not None:
+        print(await asyncio.wrap_future(cancel_future))
+    await client.close_connections()
 
 
 if __name__ == "__main__":

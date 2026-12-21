@@ -1,11 +1,11 @@
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import DipcoinClient, Networks, MARKET_SYMBOLS, ORDER_STATUS
 from pprint import pprint
 import asyncio
 
 
 async def main():
-    client = DipcoinClient(True, Networks[TEST_NETWORK], TEST_ACCT_KEY)
+    client = DipcoinClient(True, Networks[TEST_NETWORK], required_env("DIPCOIN_PRIVATE_KEY"), parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"))
     await client.init(True)
 
     # returns user account (having pvt key and pub address)

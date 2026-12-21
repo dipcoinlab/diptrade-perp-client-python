@@ -2,7 +2,7 @@ import asyncio
 import os
 from pprint import pprint
 
-from config import TEST_NETWORK
+from example_env import TEST_NETWORK
 from dipcoin_client import DipcoinClient, MARKET_SYMBOLS, Networks
 
 

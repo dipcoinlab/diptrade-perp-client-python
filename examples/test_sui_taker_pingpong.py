@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 
 from loguru import logger
 
-from config import *
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     Networks,
@@ -34,8 +34,8 @@ logger.add(
 class PingPongConfig:
     symbol: MARKET_SYMBOLS = MARKET_SYMBOLS.BTC
     leverage: float = 40.0
-    trade_qty: float = 0.001
-    poll_interval_sec: int = 10
+    trade_qty: float = 5
+    poll_interval_sec: int = 1
     orderbook_limit: int = 5
     # 每次开仓方向交替：False->开多, True->开空
     alternate_side: bool = True
@@ -216,17 +216,11 @@ async def loop_pingpong(client: DipcoinClient, cfg: PingPongConfig) -> None:
 
 
 async def main() -> None:
-    ### 0xf8e10afae1ece75bc3274135047be555ac119dbb3a1e29312e4504510c055059 is sub account of 0x770e6c2abe4f5334fb3b95ae7f1047f33385fe54033d90550bbd2fe5b422fee2
-    ### 0x770e6c2abe4f5334fb3b95ae7f1047f33385fe54033d90550bbd2fe5b422fee2 is main account
-    ### suiprivkey1qp0rnv5knxrrutqg3q0u34yrxdae8jx573cmycjua5svr5cdlsfhzsv0dve is private key of 0xf8e10afae1ece75bc3274135047be555ac119dbb3a1e29312e4504510c055059
-
-
-
     client = DipcoinClient(
         True,
         Networks[TEST_NETWORK],
-        "suiprivkey1qp0rnv5knxrrutqg3q0u34yrxdae8jx573cmycjua5svr5cdlsfhzsv0dve",
-        parentAddress="0x770e6c2abe4f5334fb3b95ae7f1047f33385fe54033d90550bbd2fe5b422fee2"
+        required_env("DIPCOIN_PRIVATE_KEY"),
+        parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"),
     )
     await client.init(True)
 

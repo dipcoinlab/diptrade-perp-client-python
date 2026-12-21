@@ -1,7 +1,7 @@
 from pprint import pprint
 import asyncio
 import time
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     Networks,
@@ -15,11 +15,11 @@ from dipcoin_client import (
 async def place_orders(client: DipcoinClient):
 
 
-    # Sign and place a limit order at 4x leverage. Order is signed using the account seed phrase set on the client
+    # Sign and place a limit order with the API wallet private key set on the client
     adjusted_leverage = 10
     signature_request = OrderSignatureRequest(
         symbol=MARKET_SYMBOLS.ETH,  # market symbol
-        price=1500,  # price at which you want to place order
+        price=1200,  # price at which you want to place order
         quantity=0.01,  # quantity
         side=ORDER_SIDE.BUY,
         orderType=ORDER_TYPE.LIMIT,
@@ -41,7 +41,8 @@ async def main():
     client = DipcoinClient(
         True,  # agree to terms and conditions
         Networks[TEST_NETWORK],  # network to connect with
-        TEST_ACCT_KEY,  # seed phrase of the wallet
+        required_env("DIPCOIN_PRIVATE_KEY"),  # API wallet private key
+        parentAddress=required_env("DIPCOIN_PARENT_ADDRESS"),
     )
 
     await client.init(True)

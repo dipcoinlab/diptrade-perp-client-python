@@ -1,6 +1,7 @@
 import logging
 import ssl
 import threading
+import certifi
 from websocket import (
     ABNF,
     create_connection,
@@ -20,12 +21,14 @@ class SocketManager(threading.Thread):
             on_ping=None,
             on_pong=None,
             logger=None,
+            tls_verify=True,
     ):
         threading.Thread.__init__(self)
         if not logger:
             logger = logging.getLogger(__name__)
         self.logger = logger
         self.stream_url = stream_url
+        self.tls_verify = bool(tls_verify)
         self.on_message = on_message
         self.on_open = on_open
         self.on_close = on_close
@@ -37,8 +40,16 @@ class SocketManager(threading.Thread):
         self.logger.debug(
             "Creating connection with WebSocket Server: %s", self.stream_url
         )
-        self.ws = create_connection(self.stream_url,
-                                    sslopt={"cert_reqs": ssl.CERT_NONE, "check_hostname": False})
+        sslopt = (
+            {
+                "cert_reqs": ssl.CERT_REQUIRED,
+                "check_hostname": True,
+                "ca_certs": certifi.where(),
+            }
+            if self.tls_verify
+            else {"cert_reqs": ssl.CERT_NONE, "check_hostname": False}
+        )
+        self.ws = create_connection(self.stream_url, sslopt=sslopt)
         self.logger.debug(
             "WebSocket connection has been established: %s", self.stream_url
         )

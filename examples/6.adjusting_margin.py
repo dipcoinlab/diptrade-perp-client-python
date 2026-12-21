@@ -1,8 +1,7 @@
 import asyncio
-import os
 from pprint import pprint
 
-from config import TEST_ACCT_KEY, TEST_NETWORK
+from example_env import TEST_NETWORK, required_env
 from dipcoin_client import (
     DipcoinClient,
     MARKET_SYMBOLS,
@@ -11,15 +10,24 @@ from dipcoin_client import (
 )
 
 
-PRIVATE_KEY = os.getenv("DIPCOIN_PRIVATE_KEY", TEST_ACCT_KEY)
-PARENT_ADDRESS = os.getenv("DIPCOIN_PARENT_ADDRESS", "")
-WALLET_TYPE = os.getenv("DIPCOIN_WALLET_TYPE", "sui")
-PROTOCOL_CHAIN_ID = os.getenv("DIPCOIN_PROTOCOL_CHAIN_ID")
-SYMBOL = MARKET_SYMBOLS(os.getenv("DIPCOIN_MARGIN_SYMBOL", "ETH-PERP"))
-AMOUNT = os.getenv("DIPCOIN_MARGIN_AMOUNT", "0.01")
-REMOVE_AMOUNT = os.getenv("DIPCOIN_REMOVE_MARGIN_AMOUNT", AMOUNT)
-ACTION = os.getenv("DIPCOIN_MARGIN_ACTION", "cycle").lower()
-CONFIRMATION_SECONDS = float(os.getenv("DIPCOIN_CONFIRMATION_SECONDS", "10"))
+PRIVATE_KEY = required_env("DIPCOIN_PRIVATE_KEY")
+# Edit the values below for the margin operation you want to test.
+# Main wallet address associated with the API wallet signing key.
+PARENT_ADDRESS = required_env("DIPCOIN_PARENT_ADDRESS")
+# Wallet type for the signing key. Supported values include "sui", "solana", and "eth".
+WALLET_TYPE = "sui"
+# Diptrade protocol chain ID. Leave as None for the wallet-type default.
+PROTOCOL_CHAIN_ID = None
+# Market whose isolated position margin will be adjusted.
+SYMBOL = MARKET_SYMBOLS.ETH
+# Amount to add when ACTION is "add" or "cycle".
+AMOUNT = "0.01"
+# Amount to remove when ACTION is "remove" or "cycle".
+REMOVE_AMOUNT = AMOUNT
+# Operation to run. Use "add", "remove", or "cycle".
+ACTION = "cycle"
+# Seconds to wait before reading the position after an operation.
+CONFIRMATION_SECONDS = 10
 
 
 def transaction_digest(response, action):

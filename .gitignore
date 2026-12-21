@@ -6,8 +6,10 @@ __pycache__
 *.egg-info
 testing.py
 /build/
+/dist/
 /src/dipcoin_client_sui.egg-info/
 /logs/
-/examples/config.py
 /examples/.env
 /examples/state/
+/examples/strategy_btc_ma_trend.py
+/examples/strategy_btc_grid.py

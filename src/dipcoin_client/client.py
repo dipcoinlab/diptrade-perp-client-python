@@ -1,4 +1,5 @@
 import json
+import secrets
 import base64
 import binascii
 from copy import deepcopy
@@ -35,6 +36,12 @@ DEFAULT_ORDER_PAYLOAD_VERSION = 3
 DEFAULT_TOKEN_REFRESH_MARGIN_SECONDS = 600
 DEFAULT_MARGIN_RELAY_VALIDITY_MS = 5 * 60 * 1000
 MAX_MARGIN_RELAY_VALIDITY_MS = 60 * 60 * 1000
+
+
+def _new_order_client_id() -> str:
+    # The 13-digit timestamp leaves four characters within the API's 36-character limit.
+    timestamp_ms = time.time_ns() // 1_000_000
+    return f"diptrade-v4-python:{timestamp_ms}{secrets.token_urlsafe(3)}"
 
 
 class DipcoinClient:
@@ -363,7 +370,7 @@ class DipcoinClient:
             creator=self._display_creator_for_request(order["creator"], payload_version),
             payloadVersion=payload_version,
             marketEpoch=order["marketEpoch"],
-
+            clientId=req.get("clientId") or _new_order_client_id(),
         )
 
     @staticmethod
@@ -692,6 +699,10 @@ class DipcoinClient:
             print(
                 "Warning: Reduce Only feature is deprecated until further notice. Reduce Only orders will be rejected from the API.")
 
+        # Retain the generated ID if a caller submits an older signed order and retries it.
+        if not params.get("clientId"):
+            params["clientId"] = _new_order_client_id()
+
         data = {
             "symbol": symbol_value(params["symbol"]),
             "price": params["price"],
@@ -705,9 +716,7 @@ class DipcoinClient:
             "orderSignature": params["orderSignature"],
             "payloadVersion": self._order_payload_version(params),
             "marketEpoch": self._order_market_epoch(params),
-            "clientId": "dipcoin-v3-client-python:{}".format(
-                default_value(params, "clientId", "")
-            ),
+            "clientId": params["clientId"],
         }
         if self._order_payload_version(params) == 2 and not self._is_sui_wallet():
             data = {"action": "PlaceOrder", **data}
@@ -961,18 +970,14 @@ class DipcoinClient:
         return self._wallet_address()
 
     async def get_orders(self, params: GetOrderRequest):
-        """
-        Returns a list of orders.
-        Inputs:
-            params(GetOrderRequest): params required to query orders (e.g. symbol,statuses)
-        Returns:
-            list: a list of orders
-        """
-        self._ensure_parent_address_in_params(params)
-        params = extract_enums(params, ["symbol"])
+        """Return a page of current orders matching the supplied filters."""
+        query = params.copy()
+        self._ensure_parent_address_in_params(query)
+        if "symbol" in query:
+            query["symbol"] = symbol_value(query["symbol"])
         return humanize_base18_response(await self._auth_get(
             SERVICE_URLS["USER"]["ORDERS"],
-            params,
+            query,
         ))
 
     async def get_user_position(self, params: GetPositionRequest):

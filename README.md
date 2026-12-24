@@ -1,6 +1,10 @@
-# Diptrade Python Client
+# DipTrade Python SDK
 
-A simple Python client library for interacting with the Diptrade perp protocol, including its off-chain API gateway and on-chain contracts.
+DipTrade maintains the `dipcoin-client` package for perpetual futures trading and market data. To verify a release, open the file details on PyPI and check that its provenance names the company repository and the `publish_to_pypi.yml` workflow. [Official repository](https://github.com/dipcoinlab/diptrade-perp-client-python) · [PyPI package](https://pypi.org/project/dipcoin-client/)
+
+## What's New in 1.4.1
+
+- For ordinary orders, use the same `clientId` for submission and lookup. If omitted or empty, the SDK generates one and returns it in the signed order.
 
 ## What's New in 1.4.0
 
@@ -69,7 +73,7 @@ async def main():
 asyncio.run(main())
 ```
 
-The PyPI package installs the client library, not the repository's `examples/` directory. To run a ready-made example, get the source repository and install the PyPI package in that environment:
+To run the examples, clone the official repository and install that checkout so the SDK and examples match.
 
 ```bash
 git clone https://github.com/dipcoinlab/diptrade-perp-client-python.git
@@ -77,13 +81,14 @@ cd diptrade-perp-client-python
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
-python -m pip install dipcoin-client
+python -m pip install .
 cp examples/.env.example examples/.env
-# Edit examples/.env with your own test-wallet values, then:
-source examples/.env && python examples/22.solana_place_query_cancel_order.py
+# Fill in the API wallet private key and main wallet address, then run a read-only query.
+source examples/.env
+python examples/17.get_orders.py
 ```
 
-The Solana order example submits and cancels a real test-environment order. Use test credentials and verify the selected network before running it. Other examples are in `examples/`; some require additional credentials or may submit orders.
+Example 17 displays the first page of current ETH-PERP orders by default. With the 1.4.1 source and package, run `python examples/17.get_orders.py --client-id "my-order-001"` to look up that ID across markets. Add `--symbol ETH-PERP` to limit the result to one market.
 
 For local development from this repository:
 
@@ -279,6 +284,23 @@ signed_order = client.create_signed_order(order_request)
 ```
 
 The refresh interval can be changed with `market_info_cache_ttl_seconds` when creating `DipcoinClient`. `get_exchange_info()` also updates the signing cache with the data it fetches. Pass `payloadVersion` or `marketEpoch` only when you need to override those defaults for a specific request.
+
+### Find a current order by clientId
+
+In 1.4.1, set `order_request["clientId"]` to your own ID, or omit it to generate one. The generated ID contains `diptrade-v4-python:`, the 13-digit Unix millisecond timestamp and four random URL-safe characters. The suffix helps distinguish orders created in the same millisecond. The label is independent of the order signing version.
+
+```python
+signed_order = client.create_signed_order(order_request)
+client_id = signed_order["clientId"]
+print("Order lookup ID:", client_id, flush=True)
+submission = await client.post_signed_order(signed_order)
+if submission["code"] == 200:
+    current = await client.get_orders({"clientId": client_id})
+```
+
+Save the ID before submission. If submission times out, query current orders and check order history before deciding whether to retry. Submitting the same signed order reuses its ID. The exchange can accept multiple orders with the same ID.
+
+For orders placed with PyPI version 1.4.0, query the complete stored ID. For example, setting `signed_order["clientId"] = "abcd1234"` before submission stored `dipcoin-v3-client-python:abcd1234`. In 1.4.0, an ID set only on the input to `create_signed_order` was discarded. Orders submitted without an ID in 1.4.0 used the shared label `dipcoin-v3-client-python:`. Use the order hash to identify an individual order in that case.
 
 ### Wallet credentials (mnemonic or private key)
 

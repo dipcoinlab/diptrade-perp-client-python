@@ -31,7 +31,11 @@ class RequiredOrderFields(TypedDict):
     orderType: ORDER_TYPE  # MARKET/LIMIT
 
 
-class OrderSignatureRequest(RequiredOrderFields):
+class _OrderClientId(TypedDict, total=False):
+    clientId: str  # Application-assigned ID used for exact current-order lookup.
+
+
+class OrderSignatureRequest(RequiredOrderFields, _OrderClientId):
     leverage: int  # (optional) leverage to take, default is 1
     reduceOnly: bool  # (optional) Reduce Only feature is deprecated until further notice. Default is set to false.
     salt: int  # (optional) random number for uniqueness of order. Generated randomly if not provided
@@ -42,7 +46,7 @@ class OrderSignatureRequest(RequiredOrderFields):
     marketEpoch: int  # (optional) required by payloadVersion=3, defaults to 0 before rebase
 
 
-class OrderSignatureResponse(RequiredOrderFields):
+class OrderSignatureResponse(RequiredOrderFields, _OrderClientId):
     maker: str
     orderSignature: str
     payloadVersion: int
@@ -53,7 +57,6 @@ class PlaceOrderRequest(OrderSignatureResponse):
     timeInForce: TIME_IN_FORCE  # IOC/GTT by default all orders are GTT
     postOnly: bool  # true/false, default is true
     cancelOnRevert: bool  # if true, order will be cancelled in case of on-chain settlement error
-    clientId: str  # id of the client
 
 
 class GetOrderbookRequest(TypedDict):
@@ -98,8 +101,11 @@ class GetUserTradesRequest(TypedDict):
     parentAddress: str  # (optional) should be provided by sub account
 
 
-class GetOrderRequest(GetTransactionHistoryRequest):
-    parentAddress: str  # (optional) should be provided by sub accounts
+class GetOrderRequest(_OrderClientId, total=False):
+    symbol: MarketSymbol
+    pageSize: int
+    pageNum: int
+    parentAddress: str
 
 
 class GetFundingHistoryRequest(TypedDict):

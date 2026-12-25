@@ -389,7 +389,7 @@ class DipcoinClient:
         leverage: Union[int, float],
         maker: str = "",
         payload_version: int = DEFAULT_ORDER_PAYLOAD_VERSION,
-        market_epoch: int = 0,
+        market_epoch: Optional[int] = None,
     ) -> OrderSignatureResponse:
         """
         Reduce-only order signature for TP/SL plan close. Matches server
@@ -410,8 +410,9 @@ class DipcoinClient:
             "postOnly": False,
             "orderbookOnly": True,
             "payloadVersion": payload_version,
-            "marketEpoch": market_epoch,
         }
+        if market_epoch is not None:
+            req["marketEpoch"] = market_epoch
         if maker:
             req["maker"] = maker
         return self.create_signed_order(req)
@@ -429,7 +430,7 @@ class DipcoinClient:
         trigger_way: str = "oracle",
         creator: str = "",
         payload_version: int = DEFAULT_ORDER_PAYLOAD_VERSION,
-        market_epoch: int = 0,
+        market_epoch: Optional[int] = None,
     ):
         """
         Add one take-profit plan. This request does not set a stop-loss plan or
@@ -492,7 +493,7 @@ class DipcoinClient:
         trigger_way: str = "oracle",
         creator: str = "",
         payload_version: int = DEFAULT_ORDER_PAYLOAD_VERSION,
-        market_epoch: int = 0,
+        market_epoch: Optional[int] = None,
     ):
         """
         Add one stop-loss plan. This request does not set a take-profit plan or

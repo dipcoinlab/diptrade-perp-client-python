@@ -2,6 +2,10 @@
 
 DipTrade maintains the `dipcoin-client` package for perpetual futures trading and market data. To verify a release, open the file details on PyPI and check that its provenance names the company repository and the `publish_to_pypi.yml` workflow. [Official repository](https://github.com/dipcoinlab/diptrade-perp-client-python) · [PyPI package](https://pypi.org/project/dipcoin-client/)
 
+## What's New in 1.4.2
+
+- Take-profit and stop-loss plan signing reads the cached market epoch when `market_epoch` is omitted, while preserving explicit overrides.
+
 ## What's New in 1.4.1
 
 - For ordinary orders, use the same `clientId` for submission and lookup. If omitted or empty, the SDK generates one and returns it in the signed order.
@@ -385,6 +389,8 @@ The client supports **position-linked TP/SL plan orders** (single side per reque
 - `DipcoinClient.set_take_profit_plan(...)` — submit a take-profit plan close order (signed like a normal reduce-only order via `create_signed_order`).
 - `DipcoinClient.set_stop_loss_plan(...)` — same for stop-loss.
 - `DipcoinClient.get_position_tpsl_plans(position_id, tpsl_type, parent_address=...)` — list TP/SL plans for a position (`tpsl_type`: `"normal"` or `"position"`).
+
+When setting a take-profit or stop-loss plan, omit `market_epoch` to use the cached epoch for that symbol in this source revision. With PyPI version 1.4.2, refresh market info and pass `market_epoch=client.contracts.get_market_epoch(symbol)` explicitly for a rebased market.
 
 Human-readable prices and quantities should be aligned to the contract tick/step (or decimal precision) **before** calling these methods. You can use `normalize_price` / `normalize_qty` in `dipcoin_client.util` for simple `round(..., precision)` style formatting, or apply tick/step rounding in your strategy.
 
